@@ -58,12 +58,27 @@ class PedidoIntegrationTest {
     @DisplayName("Exercício 1 - Deve criar pedido via POST /pedidos, gravar no H2 e abater o estoque real do produto")
     void deveCriarPedidoCompletoEPersistirBaixaDeEstoqueNoH2() throws Exception {
         // 1. Arrange: Cadastra produto real no banco H2 com estoque = 10 e preço = 1500.0
+        Produto produto = new Produto(null, "Placa de Vídeo RTX 3080", "RTX-3080", 1500.0, 10, true);
+        produtoRepository.save(produto);
 
+        CriarPedidoRequest pedidoRequest = new CriarPedidoRequest("cliente@ada.com",  produto.getId(), 3);
 
         // 2. Act: Envia requisição HTTP POST /pedidos
+        mockMvc.perform(post("/pedidos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(pedidoRequest)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.emailCliente").value("cliente@ada.com"));
 
 
         // 3. Assert no Banco H2 e no Gateway de Notificação
+        assertEquals(1, pedidoRepository.count());
+
+        Produto produtoBanco = produtoRepository.findById(produto.getId()).orElseThrow();
+        assertEquals(7, produtoBanco.getQuantidadeEstoque()); // 10 - 3
+
+        verify(notificacaoService).enviarConfirmacaoPedido(eq("cliente@ada.com"), any(Pedido.class));
 
     }
 

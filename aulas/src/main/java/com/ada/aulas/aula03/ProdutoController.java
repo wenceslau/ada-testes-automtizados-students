@@ -25,8 +25,6 @@ public class ProdutoController {
     public ResponseEntity<Produto> cadastrar(@RequestBody @Valid ProdutoRequest produtoRequest) {
         Produto produto = produtoRequest.toEntity();
         Produto salvo = produtoService.cadastrar(produto);
-        // Dica para o live coding: mostre o que acontece se retornarmos ResponseEntity.ok(salvo) (200)
-        // quando o contrato REST exige 201 Created — o teste status().isCreated() falha na hora!
         return ResponseEntity.status(HttpStatus.CREATED).body(salvo);
     }
 

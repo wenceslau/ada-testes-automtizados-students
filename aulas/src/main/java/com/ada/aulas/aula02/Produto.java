@@ -23,12 +23,12 @@ public class Produto {
     private int quantidadeEstoque;
 
     @Column(nullable = false)
-    private boolean ativo;
+    private Boolean ativo;
 
     public Produto() {
     }
 
-    public Produto(Long id, String nome, String sku, double preco, int quantidadeEstoque, boolean ativo) {
+    public Produto(Long id, String nome, String sku, double preco, int quantidadeEstoque, Boolean ativo) {
         this.id = id;
         this.nome = nome;
         this.sku = sku;
@@ -77,11 +77,11 @@ public class Produto {
         this.quantidadeEstoque = quantidadeEstoque;
     }
 
-    public boolean isAtivo() {
+    public Boolean isAtivo() {
         return ativo;
     }
 
-    public void setAtivo(boolean ativo) {
+    public void setAtivo(Boolean ativo) {
         this.ativo = ativo;
     }
 }
