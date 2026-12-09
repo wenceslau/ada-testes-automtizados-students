@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Produtos — Ada E-Commerce</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+            background-color: #f4f6f9;
+            color: #1f2937;
+            margin: 0;
+            padding: 2rem;
+        }
+        main {
+            max-width: 880px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 2rem;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.35rem;
+        }
+        input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 0.55rem 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+        button {
+            background-color: #0d9488;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 0.65rem 1.25rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .alerta {
+            display: none;
+            margin-top: 1rem;
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+        .alerta-sucesso {
+            background-color: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+        .alerta-erro {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1.5rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.65rem 0.75rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        th {
+            background-color: #f8fafc;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Catálogo de Produtos — Ada E-Commerce</h1>
+
+    <form id="form-produto" novalidate>
+        <div class="form-grid">
+            <div>
+                <label for="input-nome">Nome do Produto</label>
+                <input type="text" id="input-nome" name="nome" placeholder="Ex.: Notebook Gamer">
+            </div>
+            <div>
+                <label for="input-sku">SKU</label>
+                <input type="text" id="input-sku" name="sku" placeholder="Ex.: NOTE-001">
+            </div>
+            <div>
+                <label for="input-preco">Preço (R$)</label>
+                <input type="number" id="input-preco" name="preco" step="0.01" placeholder="Ex.: 4500.00">
+            </div>
+            <div>
+                <label for="input-estoque">Estoque</label>
+                <input type="number" id="input-estoque" name="estoque" placeholder="Ex.: 10">
+            </div>
+        </div>
+        <button type="submit" id="btn-cadastrar">Cadastrar Produto</button>
+    </form>
+
+    <div id="alerta-sucesso" class="alerta alerta-sucesso" role="alert" aria-live="polite"></div>
+    <div id="alerta-erro" class="alerta alerta-erro" role="alert" aria-live="polite"></div>
+
+    <table id="tabela-produtos" aria-label="Produtos cadastrados">
+        <thead>
+        <tr>
+            <th>SKU</th>
+            <th>Nome</th>
+            <th>Preço</th>
+            <th>Estoque</th>
+        </tr>
+        </thead>
+        <tbody id="corpo-tabela">
+        <tr data-sku="MON-27">
+            <td>MON-27</td>
+            <td>Monitor 27 4K</td>
+            <td>R$ 1899.90</td>
+            <td>12</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+<script>
+    const form = document.getElementById('form-produto');
+    const alertaSucesso = document.getElementById('alerta-sucesso');
+    const alertaErro = document.getElementById('alerta-erro');
+    const corpoTabela = document.getElementById('corpo-tabela');
+
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        alertaSucesso.style.display = 'none';
+        alertaSucesso.textContent = '';
+        alertaErro.style.display = 'none';
+        alertaErro.textContent = '';
+
+        const nome = document.getElementById('input-nome').value.trim();
+        const sku = document.getElementById('input-sku').value.trim().toUpperCase();
+        const preco = parseFloat(document.getElementById('input-preco').value);
+        const estoque = parseInt(document.getElementById('input-estoque').value, 10);
+
+        setTimeout(() => {
+            if (!nome || !sku) {
+                alertaErro.textContent = 'Nome e SKU são obrigatórios.';
+                alertaErro.style.display = 'block';
+                return;
+            }
+            if (isNaN(preco) || preco <= 0) {
+                alertaErro.textContent = 'O preço deve ser maior que zero.';
+                alertaErro.style.display = 'block';
+                return;
+            }
+            const qtdEstoque = isNaN(estoque) || estoque < 0 ? 0 : estoque;
+
+            const tr = document.createElement('tr');
+            tr.setAttribute('data-sku', sku);
+            tr.innerHTML = `<td>${sku}</td><td>${nome}</td><td>R$ ${preco.toFixed(2)}</td><td>${qtdEstoque}</td>`;
+            corpoTabela.appendChild(tr);
+
+            alertaSucesso.textContent = `Produto ${sku} cadastrado com sucesso!`;
+            alertaSucesso.style.display = 'block';
+            form.reset();
+        }, 200);
+    });
+</script>
+</body>
+</html>
