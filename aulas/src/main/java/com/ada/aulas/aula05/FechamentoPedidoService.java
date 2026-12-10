@@ -4,7 +4,8 @@ import com.ada.aulas.aula02.RegraNegocioException;
 import org.springframework.stereotype.Service;
 
 /**
- * Serviço de fechamento de pedido (Checkout)
+ * Serviço de fechamento de pedido (Checkout) utilizado no Live Coding da Aula 05
+ * para demonstrar o ciclo Red -> Green -> Refactor.
  *
  * <p>Regras de negócio consolidadas:
  * <ul>
@@ -34,11 +35,12 @@ import org.springframework.stereotype.Service;
 @Service
 public class FechamentoPedidoService {
 
-    public static final double DESCONTO_PIX = 0.10;
-    public static final double DESCONTO_BOLETO = 0.05;
-    public static final double LIMITE_FRETE_GRATIS = 500.0;
-    public static final double FRETE_ATE_CINCO_QUILOS = 20.0;
-    public static final double FRETE_ACIMA_CINCO_QUILOS = 40.0;
+    private static final double DESCONTO_PIX = 0.10;
+    private static final double DESCONTO_BOLETO = 0.05;
+    private static final double JUROS_PARCELAMENTO_LONGO = 0.05;
+    private static final double LIMITE_FRETE_GRATIS = 500.0;
+    private static final double FRETE_ATE_CINCO_QUILOS = 20.0;
+    private static final double FRETE_ACIMA_CINCO_QUILOS = 40.0;
 
     public ResumoCheckout calcularCheckout(
             double subtotal,
@@ -49,55 +51,30 @@ public class FechamentoPedidoService {
     ) {
         validarParametros(subtotal, pesoKg, formaPagamento, parcelas);
 
-        double desconto = calcularDesconto(subtotal, formaPagamento);
-        double frete = calcularFrete(subtotal, pesoKg, clienteVip);
-        double juros = calcularJurosParcelamento(subtotal, formaPagamento, parcelas);
+        double valorDesconto = calcularDesconto(subtotal, formaPagamento);
+        double valorFrete = calcularFrete(subtotal, pesoKg, clienteVip);
+        double valorAcrescimoJuros = calcularJurosParcelamento(subtotal, formaPagamento, parcelas);
 
-        double valorFinal = subtotal - desconto + frete + juros;
+        double valorFinal = subtotal - valorDesconto + valorFrete + valorAcrescimoJuros;
         double valorParcela = valorFinal / parcelas;
 
         return new ResumoCheckout(
                 subtotal,
-                desconto,
-                frete,
-                juros,
+                valorDesconto,
+                valorFrete,
+                valorAcrescimoJuros,
                 valorFinal,
                 parcelas,
                 valorParcela
         );
     }
 
-    private double calcularJurosParcelamento(double subtotal, FormaPagamento formaPagamento, int parcelas) {
-        double juros = 0.0;
-        if (formaPagamento == FormaPagamento.CARTAO_PARCELADO && parcelas > 6) {
-            juros = subtotal * DESCONTO_BOLETO;
-        }
-        return juros;
-    }
-
-    private double calcularFrete(double subtotal, double pesoKg, boolean clienteVip) {
-        double frete = 0.0;
-        if (!clienteVip && subtotal < LIMITE_FRETE_GRATIS) {
-            if (pesoKg <= 5.0) {
-                frete = FRETE_ATE_CINCO_QUILOS;
-            } else {
-                frete = FRETE_ACIMA_CINCO_QUILOS;
-            }
-        }
-        return frete;
-    }
-
-    private double calcularDesconto(double subtotal, FormaPagamento formaPagamento) {
-        double desconto = 0.0;
-        if (formaPagamento == FormaPagamento.PIX) {
-            desconto = subtotal * DESCONTO_PIX;
-        } else if (formaPagamento == FormaPagamento.BOLETO) {
-            desconto = subtotal * DESCONTO_BOLETO;
-        }
-        return desconto;
-    }
-
-    private void validarParametros(double subtotal, double pesoKg, FormaPagamento formaPagamento, int parcelas) {
+    private void validarParametros(
+            double subtotal,
+            double pesoKg,
+            FormaPagamento formaPagamento,
+            int parcelas
+    ) {
         if (subtotal <= 0) {
             throw new IllegalArgumentException("O subtotal do pedido deve ser maior que zero.");
         }
@@ -111,8 +88,29 @@ public class FechamentoPedidoService {
             throw new RegraNegocioException("O número de parcelas deve estar entre 1 e 12.");
         }
         if (formaPagamento != FormaPagamento.CARTAO_PARCELADO && parcelas > 1) {
-            throw new RegraNegocioException(" Pagamentos à vista (PIX, BOLETO, CARTAO_AVISTA) só aceitam 1 parcela.");
+            throw new RegraNegocioException("Pagamentos à vista (PIX, Boleto ou Cartão à vista) só permitem 1 parcela.");
         }
     }
 
+    private double calcularDesconto(double subtotal, FormaPagamento formaPagamento) {
+        return switch (formaPagamento) {
+            case PIX -> subtotal * DESCONTO_PIX;
+            case BOLETO -> subtotal * DESCONTO_BOLETO;
+            case CARTAO_AVISTA, CARTAO_PARCELADO -> 0.0;
+        };
+    }
+
+    private double calcularFrete(double subtotal, double pesoKg, boolean clienteVip) {
+        if (clienteVip || subtotal >= LIMITE_FRETE_GRATIS) {
+            return 0.0;
+        }
+        return pesoKg <= 5.0 ? FRETE_ATE_CINCO_QUILOS : FRETE_ACIMA_CINCO_QUILOS;
+    }
+
+    private double calcularJurosParcelamento(double subtotal, FormaPagamento formaPagamento, int parcelas) {
+        if (formaPagamento == FormaPagamento.CARTAO_PARCELADO && parcelas > 6) {
+            return subtotal * JUROS_PARCELAMENTO_LONGO;
+        }
+        return 0.0;
+    }
 }

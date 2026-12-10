@@ -3,7 +3,7 @@ package com.ada.aulas.aula05;
 import org.springframework.stereotype.Service;
 
 /**
- * Serviço de cálculo de comissão mensal (Gabarito já refatorado dos Exercícios da Aula 05).
+ * Serviço de cálculo de comissão mensal
  *
  * <p>Regras de negócio:
  * <ul>
@@ -26,20 +26,64 @@ import org.springframework.stereotype.Service;
 @Service
 public class CalculadoraComissaoService {
 
-    public double calcularComissao(VendaMensal v) {
-        if (v == null || v.nivel() == null || v.totalVendido() < 0 || v.devolucoesNoMes() < 0)
-            throw new IllegalArgumentException("Dados inválidos");
-        double p = 0;
-        if (v.nivel() == NivelVendedor.JUNIOR) p = 0.03;
-        else if (v.nivel() == NivelVendedor.PLENO) p = 0.05;
-        else if (v.nivel() == NivelVendedor.SENIOR) p = 0.07;
-        else if (v.nivel() == NivelVendedor.ESPECIALISTA) p = 0.10;
-        if (v.totalVendido() >= 50000.0) p = p + 0.02;
-        double c = v.totalVendido() * p;
-        // BUG AQUI: a regra diz "a partir de R$ 10.000,00", mas o dev antigo colocou '> 10000.0'!
-        if (v.bateuMetaEquipe() && v.totalVendido() > 10000.0) {
-            c = c + 500.0;
+    private static final double META_ALTA_PERFORMANCE = 50_000.0;
+    private static final double PERCENTUAL_ALTA_PERFORMANCE = 0.02;
+    private static final double MINIMO_PARA_BONUS_EQUIPE = 10_000.0;
+    private static final double VALOR_BONUS_EQUIPE = 500.0;
+    private static final int LIMITE_DEVOLUCOES_SEM_PENALIDADE = 5;
+    private static final double FATOR_PENALIDADE_DEVOLUCOES = 0.90;
+
+    public double calcularComissao(VendaMensal venda) {
+        validarVenda(venda);
+
+        if (venda.totalVendido() == 0.0) {
+            return 0.0;
         }
-        return c;
+
+        double comissao = calcularComissaoPercentual(venda.totalVendido(), venda.nivel())
+                + calcularBonusMetaEquipe(venda.totalVendido(), venda.bateuMetaEquipe());
+
+        if (venda.devolucoesNoMes() > LIMITE_DEVOLUCOES_SEM_PENALIDADE) {
+            comissao *= FATOR_PENALIDADE_DEVOLUCOES;
+        }
+
+        return comissao;
+    }
+
+    private void validarVenda(VendaMensal venda) {
+        if (venda == null) {
+            throw new IllegalArgumentException("Os dados da venda mensal são obrigatórios.");
+        }
+        if (venda.nivel() == null) {
+            throw new IllegalArgumentException("O nível do vendedor é obrigatório.");
+        }
+        if (venda.totalVendido() < 0) {
+            throw new IllegalArgumentException("O total vendido não pode ser negativo.");
+        }
+        if (venda.devolucoesNoMes() < 0) {
+            throw new IllegalArgumentException("A quantidade de devoluções não pode ser negativa.");
+        }
+    }
+
+    private double calcularComissaoPercentual(double totalVendido, NivelVendedor nivel) {
+        double percentual = switch (nivel) {
+            case JUNIOR -> 0.03;
+            case PLENO -> 0.05;
+            case SENIOR -> 0.07;
+            case ESPECIALISTA -> 0.10;
+        };
+
+        if (totalVendido >= META_ALTA_PERFORMANCE) {
+            percentual += PERCENTUAL_ALTA_PERFORMANCE;
+        }
+
+        return totalVendido * percentual;
+    }
+
+    private double calcularBonusMetaEquipe(double totalVendido, boolean bateuMetaEquipe) {
+        if (bateuMetaEquipe && totalVendido >= MINIMO_PARA_BONUS_EQUIPE) {
+            return VALOR_BONUS_EQUIPE;
+        }
+        return 0.0;
     }
 }

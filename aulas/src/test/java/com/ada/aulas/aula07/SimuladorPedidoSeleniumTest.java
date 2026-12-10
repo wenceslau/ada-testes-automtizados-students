@@ -13,6 +13,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
+ * Gabarito completo dos exercícios práticos de Selenium WebDriver da Aula 07 ({@code simulador-pedido.html}).
+ *
  * <p>Usa o modo {@code --headless=new} habilitado por padrão para execução rápida e compatível com pipelines CI/CD.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

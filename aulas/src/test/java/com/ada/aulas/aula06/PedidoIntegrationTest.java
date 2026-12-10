@@ -24,6 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
+ * Gabarito completo dos exercícios de Testes de Integração da Aula 06 para o fluxo de Pedidos.
+ *
  * <p>Demonstra a arquitetura híbrida clássica de mercado:
  * Controller + Service + Repositories + Banco H2 são 100% REAIS, enquanto o serviço de notificação externo
  * ({@link NotificacaoService}) é monitorado com {@code @MockitoBean}.
@@ -58,53 +60,76 @@ class PedidoIntegrationTest {
     @DisplayName("Exercício 1 - Deve criar pedido via POST /pedidos, gravar no H2 e abater o estoque real do produto")
     void deveCriarPedidoCompletoEPersistirBaixaDeEstoqueNoH2() throws Exception {
         // 1. Arrange: Cadastra produto real no banco H2 com estoque = 10 e preço = 1500.0
-        Produto produto = new Produto(null, "Placa de Vídeo RTX 3080", "RTX-3080", 1500.0, 10, true);
-        produtoRepository.save(produto);
-
-        CriarPedidoRequest pedidoRequest = new CriarPedidoRequest("cliente@ada.com",  produto.getId(), 3);
+        Produto produtoSalvo = produtoRepository.save(
+                new Produto(null, "Smartphone 5G", "SMART-5G", 1500.0, 10, true)
+        );
+        CriarPedidoRequest request = new CriarPedidoRequest("cliente@ada.tech", produtoSalvo.getId(), 3);
 
         // 2. Act: Envia requisição HTTP POST /pedidos
         mockMvc.perform(post("/pedidos")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(pedidoRequest)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.emailCliente").value("cliente@ada.com"));
-
+                .andExpect(jsonPath("$.valorTotal").value(4500.0))
+                .andExpect(jsonPath("$.status").value("CONFIRMADO"));
 
         // 3. Assert no Banco H2 e no Gateway de Notificação
         assertEquals(1, pedidoRepository.count());
 
-        Produto produtoBanco = produtoRepository.findById(produto.getId()).orElseThrow();
-        assertEquals(7, produtoBanco.getQuantidadeEstoque()); // 10 - 3
+        Produto produtoNoBanco = produtoRepository.findById(produtoSalvo.getId()).orElseThrow();
+        assertEquals(7, produtoNoBanco.getQuantidadeEstoque()); // 10 - 3 = 7 gravado no banco!
 
-        verify(notificacaoService).enviarConfirmacaoPedido(eq("cliente@ada.com"), any(Pedido.class));
-
+        verify(notificacaoService).enviarConfirmacaoPedido(eq("cliente@ada.tech"), any(Pedido.class));
     }
 
     @Test
     @DisplayName("Exercício 2 - Não deve gravar pedido nem alterar estoque no H2 quando o saldo for insuficiente (422)")
     void naoDevePersistirPedidoNemAlterarEstoqueQuandoSaldoInsuficiente() throws Exception {
         // Arrange: Produto com apenas 2 unidades no banco H2
-
+        Produto produtoSalvo = produtoRepository.save(
+                new Produto(null, "Console Vídeo Game", "CONS-01", 3500.0, 2, true)
+        );
+        CriarPedidoRequest request = new CriarPedidoRequest("cliente@ada.tech", produtoSalvo.getId(), 5);
 
         // Act
-
+        mockMvc.perform(post("/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value(422));
 
         // Assert no Banco H2: NENHUM pedido criado e estoque intacto em 2 unidades!
-
+        assertEquals(0, pedidoRepository.count());
+        Produto produtoNoBanco = produtoRepository.findById(produtoSalvo.getId()).orElseThrow();
+        assertEquals(2, produtoNoBanco.getQuantidadeEstoque());
+        verifyNoInteractions(notificacaoService);
     }
 
     @Test
     @DisplayName("Exercício 3 - Deve cancelar pedido via PATCH /pedidos/{id}/cancelamento e devolver os itens ao estoque no H2")
     void deveCancelarPedidoEDevolverEstoqueNoBancoH2() throws Exception {
         // Arrange: Produto com 7 unidades em estoque e um Pedido CONFIRMADO de 3 unidades no banco H2
-
+        Produto produto = produtoRepository.save(
+                new Produto(null, "Smartphone 5G", "SMART-5G", 1500.0, 7, true)
+        );
+        Pedido pedido = pedidoRepository.save(
+                new Pedido(null, "cliente@ada.tech", produto, 3, 4500.0, StatusPedido.CONFIRMADO)
+        );
 
         // Act: Cancela o pedido via HTTP PATCH
-
+        mockMvc.perform(patch("/pedidos/{id}/cancelamento", pedido.getId())
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELADO"));
 
         // Assert no Banco H2: Pedido atualizado para CANCELADO e estoque do produto restaurado para 10 (7 + 3)!
+        Pedido pedidoNoBanco = pedidoRepository.findById(pedido.getId()).orElseThrow();
+        assertEquals(StatusPedido.CANCELADO, pedidoNoBanco.getStatus());
 
+        Produto produtoNoBanco = produtoRepository.findById(produto.getId()).orElseThrow();
+        assertEquals(10, produtoNoBanco.getQuantidadeEstoque());
+
+        verify(notificacaoService).enviarCancelamentoPedido(eq("cliente@ada.tech"), any(Pedido.class));
     }
 }
